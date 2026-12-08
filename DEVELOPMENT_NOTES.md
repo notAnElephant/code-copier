@@ -32,15 +32,20 @@ All the build files can be found in `/dist` folder.
 
 Increase the version in `src/manifest.json` in the release PR. When it reaches
 `master`, the **Publish extension** workflow packages the extension and submits
-it to both stores for review. A manual run builds downloadable ZIPs by default.
+it to both stores for review. A manual run builds downloadable ZIPs and checks
+Chrome Web Store access by default.
 Select **Submit the packages to both stores** to submit an unpublished version
 already on `master`. If one store fails, rerun the failed job.
 
-Set the repository Actions variable `CHROME_PUBLISHER_ID` and add the Actions
-secrets `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN`,
-`AMO_JWT_ISSUER`, and `AMO_JWT_SECRET`. Set up access in the
-[Chrome Web Store API guide](https://developer.chrome.com/docs/webstore/using-api/)
-and [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/en-US/developers/addon/api/key/).
+Chrome publishing uses a service account linked to the publisher in the
+[Chrome Web Store Developer Dashboard](https://developer.chrome.com/docs/webstore/service-accounts).
+Set the repository Actions variables `CHROME_PUBLISHER_ID`, `CHROME_SERVICE_ACCOUNT`,
+and `CHROME_WORKLOAD_IDENTITY_PROVIDER`. The Google Cloud provider trusts this
+repository's release workflow on `master`. GitHub obtains a short-lived access
+token on each run.
+
+Firefox publishing uses the Actions secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`
+from the [Mozilla Add-ons Developer Hub](https://addons.mozilla.org/en-US/developers/addon/api/key/).
 
 ### Reproduce the Firefox package from source ###
 
