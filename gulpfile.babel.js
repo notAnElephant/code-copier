@@ -73,6 +73,7 @@ const buildProd = () => {
         presets: ['@babel/preset-env'],
         plugins: [
           ['@babel/transform-runtime'],
+          ['transform-remove-console', { exclude: ['error', 'warn'] }],
           ['transform-vue-template']
         ],
         comments: false,
