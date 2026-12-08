@@ -1,0 +1,113 @@
+name: Publish extension
+
+on:
+  push:
+    branches: [master]
+    paths: [src/manifest.json]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Submit the packages to both stores
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-release
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.release.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check whether this push increases the extension version
+        id: release
+        env:
+          BEFORE: ${{ github.event.before }}
+          MANUAL_PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "publish=$MANUAL_PUBLISH" >> "$GITHUB_OUTPUT"
+          else
+            previous=$(git show "$BEFORE:src/manifest.json" | jq -er .version)
+            current=$(jq -er .version src/manifest.json)
+            highest=$(printf '%s\n' "$previous" "$current" | sort -V | tail -n 1)
+            if [[ "$current" != "$previous" && "$current" == "$highest" ]]; then
+              echo 'publish=true' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      - run: yarn install --frozen-lockfile
+      - run: yarn build
+      - name: Package Chrome and Firefox
+        run: |
+          mkdir artifacts
+          (cd dist && zip -qr ../artifacts/chrome.zip .)
+          jq '.browser_specific_settings.gecko.id = "raiszoliver@gmail.com.codecopier"' \
+            src/manifest.json > dist/manifest.json
+          npx --yes web-ext@10.9.0 lint --source-dir dist
+          (cd dist && zip -qr ../artifacts/firefox.zip .)
+          git archive --format=zip -o artifacts/firefox-source.zip HEAD \
+            src .babelrc .nvmrc gulpfile.babel.js package.json yarn.lock DEVELOPMENT_NOTES.md LICENSE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: extension-packages
+          path: artifacts/*.zip
+          if-no-files-found: error
+
+  chrome:
+    needs: package
+    if: needs.package.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: extension-packages
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.23.2'
+      - name: Submit to Chrome Web Store
+        env:
+          PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+          CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+        run: |
+          : "${PUBLISHER_ID:?Set the CHROME_PUBLISHER_ID Actions variable}"
+          : "${CLIENT_ID:?Set the CHROME_CLIENT_ID Actions secret}"
+          : "${CLIENT_SECRET:?Set the CHROME_CLIENT_SECRET Actions secret}"
+          : "${REFRESH_TOKEN:?Set the CHROME_REFRESH_TOKEN Actions secret}"
+          npx --yes --package chrome-webstore-upload-cli@4.0.2 chrome-webstore-upload \
+            --extension-id kkikpmniajigmemahldgbadialjkbbmk --source chrome.zip
+
+  firefox:
+    needs: package
+    if: needs.package.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: extension-packages
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22.23.2'
+      - name: Submit to Mozilla Add-ons
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          : "${WEB_EXT_API_KEY:?Set the AMO_JWT_ISSUER Actions secret}"
+          : "${WEB_EXT_API_SECRET:?Set the AMO_JWT_SECRET Actions secret}"
+          unzip -q firefox.zip -d firefox
+          npx --yes web-ext@10.9.0 sign --source-dir firefox --channel listed \
+            --upload-source-code firefox-source.zip --approval-timeout 0

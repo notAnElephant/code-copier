@@ -5,8 +5,11 @@ import watchify from 'watchify';
 import source from 'vinyl-source-stream';
 import buffer from 'vinyl-buffer';
 import gulpLoadPlugins from 'gulp-load-plugins';
+import { pipeline } from 'stream';
+import { promisify } from 'util';
 
 const $ = gulpLoadPlugins();
+const pipelineAsync = promisify(pipeline);
 
 const sourceFolder = 'src/assets/js/';
 const distFolder = 'dist/assets/js';
@@ -64,9 +67,9 @@ const buildDev = () => {
   return merge(...tasks);
 };
 
-const buildProd = () => {
-  const tasks = files.map(
-    file => browserify({
+const buildProd = () => Promise.all(files.map(
+  file => pipelineAsync(
+    browserify({
       entries: `${sourceFolder}${file}`
     })
       .transform('babelify', {
@@ -81,23 +84,18 @@ const buildProd = () => {
         ignore: [/[\/\\]core-js/, /@babel[\/\\]runtime/],
         compact: false
       })
-      .bundle()
-      .on('error', (error) => {
-        console.error(`Error: ${error.toString()}`);
-      })
-      .pipe(source(file))
-      .pipe(buffer())
-      .pipe($.uglify({
-        mangle: false,
-        output: {
-          ascii_only: true
-        }
-      }))
-      .pipe(gulp.dest(distFolder))
-  );
-
-  return merge(...tasks);
-};
+      .bundle(),
+    source(file),
+    buffer(),
+    $.uglify({
+      mangle: false,
+      output: {
+        ascii_only: true
+      }
+    }),
+    gulp.dest(distFolder)
+  )
+));
 
 gulp.task('dev-js', (done) => {
   buildDev();
@@ -105,7 +103,4 @@ gulp.task('dev-js', (done) => {
   console.log(`Watching ${sourceFolder}`);
 });
 
-gulp.task('build-js', (done) => {
-  buildProd();
-  done();
-});
+gulp.task('build-js', buildProd);
