@@ -19,8 +19,8 @@ If you find this project useful and want to support its development, you can buy
 
 ## Download the extension
 
-Chrome: [Chome web store](https://chromewebstore.google.com/detail/code-copier/kkikpmniajigmemahldgbadialjkbbmk)
-Firefox: [Firefox Addon](https://addons.mozilla.org/en-US/firefox/addon/code-copier-new/)
+<a href="https://chromewebstore.google.com/detail/kkikpmniajigmemahldgbadialjkbbmk"><img src="https://developer.chrome.com/static/docs/webstore/branding/image/HRs9MPufa1J1h5glNhut.png" alt="Get the Extension on Chrome" height="70" style="border: 1px solid transparent; border-radius:6px;"></a>
+<a href="https://addons.mozilla.org/en-US/firefox/addon/code-copier-new"><img src="https://blog.mozilla.org/addons/files/2020/04/get-the-addon-fx-apr-2020.svg" height="70"></a>
 
 ## Additional notes ##
 
@@ -33,3 +33,9 @@ to keep it up to date. All functionality is the original author's work.
 * Development: `yarn run dev`
 * Build: `yarn run build`
 * Build and zip: `yarn run pack`
+
+
+## Credits
+<a href="https://github.com/notAnElephant/code-copier/graphs/contributors?all=1">
+  <img src="https://contrib.rocks/image?repo=notAnElephant/code-copier" />
+</a>
